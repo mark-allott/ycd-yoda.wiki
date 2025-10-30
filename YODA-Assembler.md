@@ -101,29 +101,36 @@ The directive also allows for multiple values to be placed onto a single line, w
 ## Processor Commands
 The basic design for the assembly language would be to take the described commands in the [manual.md](https://github.com/YorkCodeDojo/yoda/blob/main/manual.md) document and break them down into the component parts: i.e. the instruction name and the base op-code for the command itself. This leads to the following table of values:
 
-|Base OpCode|Instruction Name|
-|-----|-----|
-|0x00|halt|
-|0x01|wait|
-|0x02|return|
-|0x02|ret|
-|0x03|noop|
-|0x04|sif|
-|0x05|cif|
-|0x10|savetofile|
-|0x20|loadfromfile|
-|0x30|write|
-|0x40|add|
-|0x50|sub|
-|0x60|inc|
-|0x70|dec|
-|0x80|jumpifzero|
-|0x90|jumpwithreturn|
+|Base OpCode|Instruction Name|Parameters|
+|-----|-----|-----|
+|0x00|halt||
+|0x01|wait||
+|0x02|return||
+|0x02|ret||
+|0x03|noop||
+|0x04|sif||
+|0x05|cif||
+|0x10|savetofile|Immediate or Direct, Immediate or Direct, Immediate or Direct|
+|0x20|loadfromfile|Immediate or Direct, Immediate or Direct|
+|0x30|write|Immediate or Direct, Immediate or Direct|
+|0x40|add|Immediate or Direct, Immediate or Direct, Immediate or Direct|
+|0x50|sub|Immediate or Direct, Immediate or Direct, Immediate or Direct|
+|0x60|inc|Immediate or Direct|
+|0x70|dec|Immediate or Direct|
+|0x80|jumpifzero|Immediate or Direct, Immediate or Direct|
+|0x90|jumpwithreturn|Immediate or Direct|
 
 ## Command Parameters
-Thinking about the types of parameters lead me back to the manual, where it lists that the system was capable of 3 different addressing modes for command parameters:
+Looking at the manual for the YODA processor, it lists that the system was capable of 3 different addressing modes for command parameters:
 1. Immediate (or literal) - these values are taken as-is and their actual values are used. For a byte-based system such as YODA, this would be decimal/hexadecimal/binary numbers of the range 0-255, or ASCII 8-bit characters - i.e. no Unicode character set values
 1. Direct - these values are essentially pointers to memory locations within the "boot file", thinking of them as the equivalent to the `char*` type from the C/C++ languages. Acceptable values for these would be a decimal/hexadecimal/binary value in the range 0-255.
 1. Indirect - these values can be thought of as pointers to a Direct parameter, or an equivalent to the `char**` type from C/C++ - i.e. the value is a pointer to a pointer for a memory location
 
-For some processor commands, such as [`write`](https://github.com/YorkCodeDojo/yoda/blob/main/manual.md#write---opcodes-0x30---0x33), they require 2 parameters, either parameter can use Immediate or Direct values. Once passed through a compiler, this means the command itself occupies 4 different op-codes once compiled to express the command itself and the parameter types it is using to perform the action. In order to accommodate this, it lead me to create the [`ParameterTypes`](https://github.com/mark-allott/ycd-yoda/blob/mark-asm/mark-asm/YodaAssembler/Enums/ParameterTypes.cs) enumeration, decorated with the [FlagsAttribute](https://learn.microsoft.com/en-us/dotnet/api/system.flagsattribute). This enables the individual enumeration values to "stack" and for a single physical value to represent many differing parameter types that the command can accept within that position.
+# Implementation
+## First steps
+The essentials for any assembler program boil down to three main steps:
+1. Take an input, usually in the form of human-readable text
+1. Run the input through an interpreter, or [lexical analyser](https://en.wikipedia.org/wiki/Lexical_analysis) to break the supplied text into its constituent parts, sometimes also known as [tokenisation](https://en.wikipedia.org/wiki/Lexical_analysis#Token). This process converts the text into its syntactical (tokenised) elements for easier manipulation within the assembler
+1. Take the tokenised elements and convert them into to an executable format, appropriate to the processor
+
+Breaking the assembler program down like that also lends itself to some design decisions that mean the assembler program could become a multi-purpose assembler for a variety of languages and/or processors. Step 2 takes the input and produces tokens as its output. Step 3 takes those tokens and converts it to, in our specific instance, bytecode for the YODA processor, held in a 256 byte file. Both steps align themselves well with what is called a [strategy pattern](https://en.wikipedia.org/wiki/Strategy_pattern) approach, where declaring an interface for the two steps can then be implemented in specific classes to handle differing processor commands / output, whilst retaining the same program flow.
