@@ -101,8 +101,8 @@ The directive also allows for multiple values to be placed onto a single line, w
 ## Processor Commands
 The basic design for the assembly language would be to take the described commands in the [manual.md](https://github.com/YorkCodeDojo/yoda/blob/main/manual.md) document and break them down into the component parts: i.e. the instruction name and the base op-code for the command itself. This leads to the following table of values:
 
-|Base OpCode|Instruction Name|Parameters|
-|-----|-----|-----|
+|Base OpCode|Instruction Name|Parameters |
+|-----|-----|----- |
 |0x00|halt||
 |0x01|wait||
 |0x02|return||
@@ -133,4 +133,74 @@ The essentials for any assembler program boil down to three main steps:
 1. Run the input through an interpreter, or [lexical analyser](https://en.wikipedia.org/wiki/Lexical_analysis) to break the supplied text into its constituent parts, sometimes also known as [tokenisation](https://en.wikipedia.org/wiki/Lexical_analysis#Token). This process converts the text into its syntactical (tokenised) elements for easier manipulation within the assembler
 1. Take the tokenised elements and convert them into to an executable format, appropriate to the processor
 
-Breaking the assembler program down like that also lends itself to some design decisions that mean the assembler program could become a multi-purpose assembler for a variety of languages and/or processors. Step 2 takes the input and produces tokens as its output. Step 3 takes those tokens and converts it to, in our specific instance, bytecode for the YODA processor, held in a 256 byte file. Both steps align themselves well with what is called a [strategy pattern](https://en.wikipedia.org/wiki/Strategy_pattern) approach, where declaring an interface for the two steps can then be implemented in specific classes to handle differing processor commands / output, whilst retaining the same program flow.
+Breaking the assembler program down like that also lends itself to some design decisions that mean the assembler could be used as a multi-purpose assembler for a variety of languages and/or processors. Step 2 takes the input and produces tokens as its output. Step 3 takes those tokens and converts it, in our specific instance, to bytecode for the YODA processor, which is held in a 256 byte file. Both steps align themselves well with what is called a [strategy pattern](https://en.wikipedia.org/wiki/Strategy_pattern) approach, where the operations can be declared using an interface, describing the operation(s) to be performed, then be implemented in specific classes to handle differing processor commands / output, whilst retaining the same program flow. This means the assembler could quite easily be modified to compile programs for the YODA processor using a different "language", updated processor, or both with minimal changes to the main program.
+
+With that approach decided, it's time to add a little more to the framework by adding interface definitions for some of the structures and operations the program shall be performing. The code for the interfaces is contained in the [Interfaces](https://github.com/mark-allott/ycd-yoda/tree/mark-asm/mark-asm/YodaAssembler/Interfaces) folder of the project. The gist of what I declared in those interfaces is as follows:
+* `IToken` is a descriptor for a tokenised version of the source code
+* `ITokenByteCode` is a descriptor for an intermediate object that has details of the token and bytecode information.
+* `IParser<T>` is a generic interface that can be used to parse an input and provide an enumerable output of type `T`
+* `ICompiler` describes an action `Compile` that can be executed over a named file, or an enumeration of string elements, which calls the `IParser<T>.Parse` method and ultimately generates bytecode for either in-memory manipulation, or saving to a file. It also describes a method called `CompileToByteCode` which takes the tokenised source and produces intermediate token/bytecode objects which can be checked by the compiler for veracity.
+* `ITokeniserStrategy<T>` describes an interface that an implementer can utilise to provide the tokenisation of source code into `IToken` elements.
+* `IYodaTokeniserStrategy` describes a concrete implementation for the `ITokeniserStrategy<T>` interface, which uses the concrete class `YodaToken` as its `IToken` implementer.
+* `IByteCodeGeneratorStrategy` describes a method of converting tokens into physical bytecode for the processor.
+
+## Definitions
+Now the framework has a little more information to work with, more details need to be added in the form of concerete definitions for various program elements. Firstly, I declared enumerations that shall be used to describe the type of directive, types of parameters and token type being handled. These enumerations can be found within the [Enums](https://github.com/mark-allott/ycd-yoda/tree/mark-asm/mark-asm/YodaAssembler/Enums) folder of the project.
+
+Another concrete definition we need to define is the concept of the processor command itself. This was achieved by using the [YodaCommand](https://github.com/mark-allott/ycd-yoda/blob/mark-asm/mark-asm/YodaAssembler/Records/YodaCommand.cs) record type which describes the basic elements for the processor command, such as the base OpCode, the mnemonic used to identify it within source code and the number and type of parameters the OpCode uses. These values will be used within the compiler to verify the command has the number and type of parameters required, as well as providing the base value for the OpCode itself.
+
+With [YodaCommand](https://github.com/mark-allott/ycd-yoda/blob/mark-asm/mark-asm/YodaAssembler/Records/YodaCommand.cs) defined, the next step was to define the list of commands available to the processor. This was accomplished using the [YodaCommandSet](https://github.com/mark-allott/ycd-yoda/blob/mark-asm/mark-asm/YodaAssembler/Processor/YodaCommandSet.cs) static class, which defines the commands, as per the [manual](https://github.com/YorkCodeDojo/yoda/blob/main/manual.md). It also adds some aliases for the longer command names and constant values for a combination of different parameter types.
+
+## Helpers
+As a helper for the compiler, an intermediate record type called [SourceLine](https://github.com/mark-allott/ycd-yoda/blob/mark-asm/mark-asm/YodaAssembler/Records/SourceLine.cs) was generated, which would be used to capture the text of the source code and on which line of the file the source text appeared. This will be helpful for the compilation step as any errors can be reported to the programmer, showing them which line has the problem.
+
+Additional helper extension methods were created to extend the `SourceLine` record, allowing for easier identification during parsing of the text into tokens:
+* `IsBlank` - indicates whether the whole line is a blank line
+* `IsComment` - indicates whether the entire line is a comment
+* `HasComment` - indicates whether the text contains a comment
+* `GetComment` - extracts the text for the comment
+* `IsDirective` - determines whether the line can be considered a directive
+* `GetDirectiveType` - returns the `DirectiveType` value for the text
+* `MaskedDirectiveType` - returns the `DirectiveType` value for the text, masked for the lower-nibble values, restricting the return to Unknown, Program, Constants or Data
+* `GetDirectiveDetail` - returns the directive, any optional parameter and comments
+* `HasLabel` - indicates whether the line contains a symbolic label
+* `GetLabel` - extracts the name of the label from the source
+
+## Implementing the compiler
+The following implementations are all descend from the [YodaToken](https://github.com/mark-allott/ycd-yoda/blob/mark-asm/mark-asm/YodaAssembler/Records/YodaToken.cs) record type, which implements the `IToken` interface. The constructor for the class itself is "hidden" from general use and all tokens must be generated via their static constructor methods. This helps ensure tokens are created correctly and associated with their appropriate parameters, values etc.:
+* `Blank` - creates a token representing a blank element (usually a blank line)
+* `Comment` - creates a token that represents a comment - either whole-line or inline
+* `Directive` - creates a token that indicates a directive instruction
+* `Label` - creates a token that shall represent a location in the bytecode
+* `Command` - creates a token representing one of the processor commands
+* `Operand` - creates a token that can represent an operand for one of the commands
+* `LiteralString` - creates a token representing a series of characters
+* `LiteralChar` - creates a token representing a single character
+* `LiteralNumber` - creates a token representing a numerical value
+* `Symbol` - creates a token representing a symbolic value
+* `DirectNumber` - creates a token representing a lookup to a memory location
+* `DirectSymbol` - creates a token representing a lookup to a memory location whose value is a symbol
+* `IndirectNumber` - creates a token representing a lookup to a lookup to a memory location
+* `IndirectSymbol` - creates a token representing a lookup to a lookup to a memory location whose value is a symbol
+
+Additionally, there are specific sub-type implementations of the `YodaToken` record that allow for additional validation to take place. These are explained below:
+
+* `YodaNumericValueToken` - a base record type representing numeric values
+  * `YodaBinaryNumberToken` - represents a value expressed in binary format
+  * `YodaDecimalNumberToken` - represents a value expressed in decimal format
+  * `YodaHexNumberToken` - represents a value expressed in hexdecimal format
+* `YodaCommandToken` - a token used to associate a token with the approriate `YodaCommand`
+* `YodaCompositeToken` - represents a token that contains another token - such as the direct and indirect numeric values
+* `YodaDirectiveToken` - an explicit tokenised form for a directive
+
+The final part of the implementation is to bring everything together with a class named [Yoda](https://github.com/mark-allott/ycd-yoda/blob/mark-asm/mark-asm/YodaAssembler/Processor/Yoda.cs), which brings together the parsing, tokenising and compilation steps. The class itself also splits the compilation step into smaller component steps, making the compiler a [multi-pass compiler](https://en.wikipedia.org/wiki/Multi-pass_compiler). This choice allows the program code to be a little more flexible for the programmer and does not require forward-declaration of symbols etc. This approach takes an iterative approach to generating the final output in that each step feeds more refined output into the next step until all required steps are completed and we have our final bytecode representing the program to be exectuted.
+
+As the `ICompiler` interface exposes two different endpoints for the `Compile` method, each implementation performs its own parsing of the source code supplied to it, resulting in a tokenised version of the code being created first, then passed to a common private method named `InternalCompile`, which accepts the tokenised version of the code as its input. From there, the following steps take place:
+1. The environment is reset - ensuring any previous values for symbols and boot file data is cleared
+1. All tokens are sorted by ascending line number and ascending sequence within the line
+1. The code is checked for any symbol definitions (both symbol and label definitions apply here) and the unique names collated in a list, with all values initially set to "null" values to indicate their unknown state
+1. The compiler then performs its "first pass" over the code, resulting in a list of `ITokenByteCode` values being returned and any symbols where the result is known (i.e. constant definitions) are set to their appropriate values. When performing this step, a skeleton of the final bytecode is also created, with a nominal initial memory location allocated to it.
+1. The "second pass" takes the tokenised output and verifies that all symbolic values have been assigned a value. Any undefined values halt compilation and result in an error ocurring.
+1. The "third pass" now iterates over the tokenised output and replaces any references of the symbols with their appropriate values from the symbol table.
+1. The "fourth pass" iterates over the tokenised bytecode. Firstly, all tokens are arranged in ascending start location, then the routine checks that all values will wholly occupy the program code area and that there are no clashes in assigning code / data areas where they could overwrite each other and cause some corruption of the code or unexpected behaviour due to unexpected data values. Any tokens not meeting these constraints results in an error being generated.
+1. The final step is to write the generated bytecode into the appropriate memory locations in the bootfile data area.
