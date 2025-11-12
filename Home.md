@@ -64,7 +64,7 @@ This new CPU would feature advancements such as:
     *  Jump Relative - jump relative to current instruction pointer
     *  Return - pops an address from the stack and sets the instruction pointer to this new value
 *  Set / Clear flags
-*  Compound operations (see the A19 Manual for more details on this)
+*  Compound operations (see the [A19 Manual](./A19_Manual.md) for more details on this)
 
 The new A19 CPU would also implement _most_ of the commands from the original CPU, allowing for some backwards-compatibility. This means that the following instructions are implemented, although some will have modifications to parameter types and requirements:
 *  Halt/Wait
@@ -74,3 +74,5 @@ The new A19 CPU would also implement _most_ of the commands from the original CP
 *  Add
 *  Subtract (properly implemented)
 *  Inc/Dec
+
+The implementation of this new class of CPU can be found in the branch [`feature/a19-cpu`](https://github.com/mark-allott/ycd-yoda/tree/feature/a19-cpu)
