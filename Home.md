@@ -76,3 +76,12 @@ The new A19 CPU would also implement _most_ of the commands from the original CP
 *  Inc/Dec
 
 The implementation of this new class of CPU can be found in the branch [`feature/a19-cpu`](https://github.com/mark-allott/ycd-yoda/tree/feature/a19-cpu)
+
+### Further Abstraction
+With the previous implementations, changes have been made to the way the "processor" interacts with the system, including adding a new "processor", but the system itself has remained largely unchanged - the files all act the same, the memory size is identical, etc. If we were to consider the approach taken for the abstract virtual machine again, then it would be analagous to building your own PC, but the only change you can ever make is to change the processor in the system. That certainly _isn't_ the way I've ever built a PC in the past!
+
+What you tend to do is select a motherboard (let's skip over the fact this tends to lock you into specific CPU vendors for the sake of simplicity); you then add storage to it, insert memory modules, add a graphics card (or two, or more!) This system should now match your _current_ needs. Eventually, you might need more storage, or memory, so you can add these extra items up to the capabilities of the motherboard. You might even be tempted to swap the graphics card for the latest version - whatever the case may be, the overall design of the motherboard allows for this to happen without too much difficulty.
+
+Now, in software terms, we can design a system in a similar manner - describing the motherboard and components in terms of [_interfaces_](https://en.wikipedia.org/wiki/Interface_(computing)#Software_interfaces), we can say that it needs a "cpu", "storage", "display", etc. Using this approach, we can acheive the modularity we want to acheive by stating what we expect of the motherboard and components in a general form, leaving the specifics to classes which implement those interfaces.
+
+Details of the approach I took can be found on the [VM Strategies](./VM%20Strategies.md) page and in the [feature/cpu-strategy](https://github.com/mark-allott/ycd-yoda/tree/feature/cpu-strategy) code branch.
