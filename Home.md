@@ -84,4 +84,4 @@ What you tend to do is select a motherboard (let's skip over the fact this tends
 
 Now, in software terms, we can design a system in a similar manner - describing the motherboard and components in terms of [_interfaces_](https://en.wikipedia.org/wiki/Interface_(computing)#Software_interfaces), we can say that it needs a "cpu", "storage", "display", etc. Using this approach, we can acheive the modularity we want to acheive by stating what we expect of the motherboard and components in a general form, leaving the specifics to classes which implement those interfaces.
 
-Details of the approach I took can be found on the [VM Strategies](./VM%20Strategies.md) page and in the [feature/cpu-strategy](https://github.com/mark-allott/ycd-yoda/tree/feature/cpu-strategy) code branch.
+Details of the approach I took can be found on the [VM Strategies](./VM%20Strategies) page and in the [feature/cpu-strategy](https://github.com/mark-allott/ycd-yoda/tree/feature/cpu-strategy) code branch.
